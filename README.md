@@ -9,6 +9,10 @@
 
 BCUT Pro is built for everyday rapid trimming — cutting lecture clips, removing pauses, joining multiple segments, or rotating a sideways video in **under a second** without re-encoding, losing quality, or installing bloated video editors.
 
+
+<p align="center">
+  <img src="assets/screenshot.jpg" alt="BCUT Pro — Lossless Video & Audio Studio" width="100%" />
+</p>
 ---
 
 ## Download
