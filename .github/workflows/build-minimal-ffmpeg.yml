@@ -1,0 +1,109 @@
+name: Build Minimal FFmpeg (BCUT Win64)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ffmpeg:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install MinGW-w64 & build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mingw-w64 nasm yasm pkg-config make git curl xz-utils zstd
+
+      - name: Build static zlib & libmp3lame (Win64)
+        run: |
+          set -e
+          PREFIX="$HOME/mingw-prefix"
+          mkdir -p "$PREFIX/include" "$PREFIX/lib" "$HOME/deps"
+          echo "DEP_PREFIX=$PREFIX" >> "$GITHUB_ENV"
+
+          # 1. zlib (for compressed MKV/MOV headers)
+          cd "$HOME/deps"
+          git clone --depth 1 --branch v1.3.1 https://github.com/madler/zlib.git
+          cd zlib
+          make -f win32/Makefile.gcc PREFIX=x86_64-w64-mingw32- libz.a
+          cp libz.a "$PREFIX/lib/"
+          cp zlib.h zconf.h "$PREFIX/include/"
+
+          # 2. libmp3lame (optional, for MP3 peak normalization; graceful fallback)
+          cd "$HOME/deps"
+          if curl -fL --retry 3 --connect-timeout 15 -o lame.tar.gz "https://downloads.sourceforge.net/project/lame/lame/3.100/lame-3.100.tar.gz"; then
+            tar -xzf lame.tar.gz
+            cd lame-3.100
+            ./configure --host=x86_64-w64-mingw32 --prefix="$PREFIX" --enable-static --disable-shared --disable-frontend --disable-gtktest --disable-decoder
+            make -j"$(nproc)"
+            make install
+            echo "HAS_LAME=1" >> "$GITHUB_ENV"
+            echo "libmp3lame built successfully."
+          else
+            echo "HAS_LAME=0" >> "$GITHUB_ENV"
+            echo "WARNING: libmp3lame download skipped; continuing without MP3 encoder."
+          fi
+
+      - name: Clone & build minimal static FFmpeg 7.1.1
+        run: |
+          set -e
+          cd "$HOME"
+          git clone --depth 1 --branch n7.1.1 https://github.com/FFmpeg/FFmpeg.git
+          cd FFmpeg
+
+          EXTRA_CONF=""
+          if [ "${HAS_LAME:-0}" = "1" ]; then
+            EXTRA_CONF="--enable-libmp3lame --enable-encoder=libmp3lame"
+          fi
+
+          ./configure \
+            --prefix="$HOME/ffmpeg-out" \
+            --arch=x86_64 \
+            --target-os=mingw32 \
+            --cross-prefix=x86_64-w64-mingw32- \
+            --pkg-config=pkg-config \
+            --pkg-config-flags="--static" \
+            --extra-cflags="-I${DEP_PREFIX}/include -Os" \
+            --extra-ldflags="-L${DEP_PREFIX}/lib -static -s" \
+            --disable-everything \
+            --disable-doc \
+            --disable-debug \
+            --disable-ffplay \
+            --disable-ffprobe \
+            --disable-avdevice \
+            --disable-postproc \
+            --disable-network \
+            --disable-autodetect \
+            --disable-pthreads \
+            --enable-w32threads \
+            --enable-small \
+            --enable-zlib \
+            --enable-ffmpeg \
+            --enable-protocol=file,pipe \
+            --enable-demuxer=mov,matroska,avi,mpegts,flv,asf,mp3,wav,flac,ogg,aac,aiff,concat \
+            --enable-muxer=mp4,mov,ipod,matroska,webm,avi,mpegts,flv,asf,mp3,wav,flac,ogg,opus,adts,aiff,pcm_s16le,null \
+            --enable-parser=h264,hevc,vp8,vp9,av1,mpeg4video,mpegvideo,aac,aac_latm,mpegaudio,opus,vorbis,flac,ac3,dca,mlp \
+            --enable-bsf=aac_adtstoasc,h264_mp4toannexb,hevc_mp4toannexb,vp9_superframe,av1_metadata,extract_extradata,null \
+            --enable-decoder=aac,aac_latm,mp3,mp3float,mp2,opus,vorbis,flac,alac,ac3,eac3,wmav1,wmav2,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s32le,pcm_f32le,pcm_u8,pcm_alaw,pcm_mulaw \
+            --enable-encoder=pcm_s16le,aac,flac,opus,vorbis,wmav2 \
+            --enable-filter=aformat,anull,aresample,atrim,volume,volumedetect,silencedetect,abuffer,abuffersink,anullsink,anullsrc \
+            $EXTRA_CONF
+
+          make -j"$(nproc)" ffmpeg.exe
+          x86_64-w64-mingw32-strip --strip-all ffmpeg.exe
+
+          mkdir -p "$HOME/artifact"
+          cp ffmpeg.exe "$HOME/artifact/ffmpeg.exe"
+          zstd -19 -T0 "$HOME/artifact/ffmpeg.exe" -o "$HOME/artifact/ffmpeg.exe.zst"
+
+          echo "=== Output Sizes ==="
+          ls -lh "$HOME/artifact/"
+          echo "=== Imported Windows DLLs ==="
+          x86_64-w64-mingw32-objdump -p "$HOME/artifact/ffmpeg.exe" | grep "DLL Name:"
+
+      - name: Upload Minimal FFmpeg Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bcut-minimal-ffmpeg-win64
+          path: |
+            /home/runner/artifact/ffmpeg.exe
+            /home/runner/artifact/ffmpeg.exe.zst
+          retention-days: 30
