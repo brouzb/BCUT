@@ -1,0 +1,33 @@
+# Build & IDE artifacts
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+*.suo
+*.cache
+*.pdb
+*.log
+
+# Compiled & embedded binaries (shipped via GitHub Releases, never in Git history)
+*.exe
+*.dll
+SingleExe/
+publish/
+
+# Local media files (prevent accidental upload of test clips)
+*.mp4
+*.mkv
+*.mov
+*.m4v
+*.webm
+*.avi
+*.ts
+*.mp3
+*.wav
+*.flac
+*.m4a
+*.aac
+*.ogg
+*.wma
+*.opus
