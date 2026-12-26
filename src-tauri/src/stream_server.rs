@@ -206,7 +206,7 @@ fn handle_connection(
         return;
     }
 
-    let mut chunk = [0u8; 262144];
+    let mut chunk = [0u8; 131072];
     let mut remaining = content_len;
     while remaining > 0 {
         let to_read = (remaining as usize).min(chunk.len());

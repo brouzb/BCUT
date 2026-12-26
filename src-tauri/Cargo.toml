@@ -1,6 +1,6 @@
 [package]
 name = "bcut"
-version = "2.0.0"
+version = "2.0.1"
 description = "BCUT Pro — Fast single-file lossless video & audio cutter"
 authors = ["Behrouz Rouzbehani"]
 edition = "2021"

@@ -228,7 +228,7 @@ pub fn extract_waveform(path: &Path, peaks_per_sec: u32) -> Result<WaveformResul
             if abs > bin_max { bin_max = abs; }
             sample_count += 1;
             if sample_count >= samples_per_bin {
-                peaks.push(bin_max as f32 / 32768.0);
+                peaks.push(((bin_max.min(32768) * 255) / 32768) as u8);
                 bin_max = 0;
                 sample_count = 0;
             }
@@ -242,7 +242,7 @@ pub fn extract_waveform(path: &Path, peaks_per_sec: u32) -> Result<WaveformResul
             if abs > bin_max { bin_max = abs; }
             sample_count += 1;
             if sample_count >= samples_per_bin {
-                peaks.push(bin_max as f32 / 32768.0);
+                peaks.push(((bin_max.min(32768) * 255) / 32768) as u8);
                 bin_max = 0;
                 sample_count = 0;
             }
@@ -255,7 +255,7 @@ pub fn extract_waveform(path: &Path, peaks_per_sec: u32) -> Result<WaveformResul
     }
 
     if sample_count > 0 {
-        peaks.push(bin_max as f32 / 32768.0);
+        peaks.push(((bin_max.min(32768) * 255) / 32768) as u8);
     }
 
     let status = child.wait();

@@ -194,7 +194,29 @@ fn open_in_explorer(path: String) -> Result<(), String> {
     Ok(())
 }
 
+fn configure_low_memory_webview2() {
+    if std::env::var_os("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").is_none() {
+        std::env::set_var(
+            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+            concat!(
+                "--disable-extensions ",
+                "--disable-sync ",
+                "--disable-background-networking ",
+                "--disable-component-update ",
+                "--disable-spell-checking ",
+                "--disable-domain-reliability ",
+                "--disk-cache-size=1 ",
+                "--media-cache-size=1 ",
+                "--renderer-process-limit=1 ",
+                "--js-flags=--max-old-space-size=64 ",
+                "--disable-features=Translate,OptimizationHints,MediaRouter,msSmartScreenProtection,msEdgeMiniMenu,msEdgeMouseGestureSupported"
+            ),
+        );
+    }
+}
+
 fn main() {
+    configure_low_memory_webview2();
     workspace::sweep_orphan_sessions();
     let _ = workspace::resolve_ffmpeg_path();
 

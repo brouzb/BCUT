@@ -43,7 +43,7 @@ window.BCUTTimeline = (() => {
       this.viewStart = 0;
       this.segments = [];
       this.pendingIn = null;
-      this.peaks = [];
+      this.peaks = new Uint8Array(0);
       this.keyframes = [];
       this.peaksPerSec = 20;
 
@@ -245,7 +245,7 @@ window.BCUTTimeline = (() => {
           const idx1 = Math.max(idx0, Math.min(this.peaks.length - 1, Math.floor(t1 * this.peaksPerSec)));
           let pk = 0;
           for (let k = idx0; k <= idx1; k++) if (this.peaks[k] > pk) pk = this.peaks[k];
-          const halfH = Math.max(1.2, Math.pow(pk, 0.72) * maxHalf);
+          const halfH = Math.max(1.2, Math.pow(pk / 255, 0.72) * maxHalf);
           ctx.fillRect(i * stepPx, midY - halfH, barW, halfH * 2);
         }
       }
@@ -386,7 +386,7 @@ window.BCUTTimeline = (() => {
         const idx1 = Math.max(idx0, Math.min(peaks.length - 1, Math.floor(((i + 1) / count) * peaks.length)));
         let pk = 0;
         for (let k = idx0; k <= idx1; k++) if (peaks[k] > pk) pk = peaks[k];
-        const hh = Math.max(1.5, Math.pow(pk, 0.72) * maxHalf);
+        const hh = Math.max(1.5, Math.pow(pk / 255, 0.72) * maxHalf);
         ctx.fillRect(i * stepPx, midY - hh, barW, hh * 2);
       }
 

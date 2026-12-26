@@ -186,8 +186,8 @@ html, body {
 .hud-card {
   pointer-events: auto;
   display: inline-flex; align-items: center; gap: 8px;
-  background: rgba(18, 20, 27, 0.86); border: 1px solid #2e3342;
-  border-radius: 8px; padding: 4px 10px; backdrop-filter: blur(8px);
+  background: rgba(16, 18, 25, 0.93); border: 1px solid #2e3342;
+  border-radius: 8px; padding: 4px 10px;
 }
 .frame-pill {
   background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.45);

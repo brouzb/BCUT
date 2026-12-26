@@ -30,7 +30,7 @@ pub struct MediaInfo {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WaveformResult {
-    pub peaks: Vec<f32>,
+    pub peaks: Vec<u8>,
     pub peaks_per_sec: u32,
 }
 

@@ -10,11 +10,13 @@
 
 BCUT Pro v2 is a native **Rust + Tauri 2** rewrite engineered for instant everyday trimming — cutting lecture recordings, joining multiple clips, removing pauses, rotating sideways videos, or normalizing quiet audio without re-encoding video, installing runtimes, or leaving cache behind.
 
+![BCUT Pro v2 — Lossless Video & Audio Studio](assets/screenshot.jpg)
+
 ---
 
 ## Download
 
-- **[Download `BCUT.exe` v2.0.0 (4.51 MB)](https://github.com/brouzb/BCUT/releases/latest)**
+- **[Download `BCUT.exe` v2.0.1 (4.51 MB)](https://github.com/brouzb/BCUT/releases/latest)**
 
 > **Zero installation · Zero .NET runtime · Zero leftover cache.** Double-click `BCUT.exe`, drop your file, cut, and save. All temporary session files are automatically removed on exit.
 
@@ -22,7 +24,7 @@ BCUT Pro v2 is a native **Rust + Tauri 2** rewrite engineered for instant everyd
 
 ## Key Features
 
-- **4.5 MB Single-File Portable Executable:** Bundles a custom minimal static FFmpeg 7.1.1 engine (zstd-compressed) inside one standalone `BCUT.exe`.
+- **4.5 MB Single-File Portable Executable:** Bundles a custom minimal static FFmpeg 7.1.1 engine (zstd-compressed) inside one standalone `BCUT.exe` (~3.6 MB native Rust core, low-memory WebView2 configuration, and 0% idle CPU when paused).
 - **Lossless Stream-Copy Export (`-c copy`):** Cuts and joins clips directly in the original format and quality with `-noaccurate_seek` for near-instant exports.
 - **Opt-In Audition-Style Normalization (`-1.0 dB`):** Prompts on every `Save` / `Save As...` (`Enter` for fastest stream copy, `N` to peak-normalize **only the exported clip(s)** to `-1.0 dB` while keeping video 100% lossless).
 - **Multi-Clip Keep-Segments & 60fps Canvas Timeline:** Mark clips with `I` / `O`, split with `S`, zoom `1x-20x` with mouse wheel, and navigate MP4/MOV keyframes with `K` / `L`.
@@ -59,21 +61,23 @@ BCUT Pro v2 is a native **Rust + Tauri 2** rewrite engineered for instant everyd
 ```text
 ├── .github/workflows/
 │   └── build-minimal-ffmpeg.yml   # Cloud builder for minimal static Win64 FFmpeg (~1.5 MB zstd)
+├── assets/
+│   └── screenshot.jpg             # App UI preview
 ├── src-tauri/
 │   ├── Cargo.toml                 # Size-optimized Rust release profile (opt-level="z", LTO)
 │   ├── tauri.conf.json            # Tauri 2 window & asset config
 │   └── src/
-│       ├── main.rs                # Tauri commands & session lifecycle
+│       ├── main.rs                # Tauri commands, low-RAM WebView2 flags & session lifecycle
 │       ├── media_engine.rs        # FFmpeg copy/normalize/silence/rotate engine + PID cancel
 │       ├── mp4_keyframes.rs       # Zero-dependency <5ms MP4/MOV keyframe parser
 │       ├── stream_server.rs       # Zero-RAM local HTTP 206 range server (Persian-path safe)
 │       ├── workspace.rs           # Session temp isolation, zstd extraction & exit cleanup
-│       └── models.rs              # IPC data models
+│       └── models.rs              # IPC data models (compact u8 waveform peaks)
 └── ui/
     ├── index.html                 # Studio layout, Save/Normalize modal & export banner
-    ├── styles.css                 # Dark studio theme
-    ├── timeline.js                # 60fps HTML5 Canvas waveform, ruler & keyframe renderer
-    └── app.js                     # Playback sync, Undo/Redo, shortcuts & MKV fallback
+    ├── styles.css                 # Dark studio theme (zero GPU blur overhead)
+    ├── timeline.js                # 60fps HTML5 Canvas waveform (Uint8Array), ruler & keyframes
+    └── app.js                     # Event-driven playback loop, Undo/Redo, shortcuts & MKV fallback
 ```
 
 ---
