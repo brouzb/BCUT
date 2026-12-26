@@ -1,0 +1,27 @@
+[package]
+name = "bcut"
+version = "2.0.0"
+description = "BCUT Pro — Fast single-file lossless video & audio cutter"
+authors = ["Behrouz Rouzbehani"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rfd = "0.15"
+zstd = { version = "0.13", optional = true }
+
+[features]
+default = []
+embedded-ffmpeg = ["dep:zstd"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

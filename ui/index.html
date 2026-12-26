@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BCUT Pro — Lossless Video &amp; Audio Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 1. TOP HEADER BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round">
+            <path d="M6 6L18 18M6 18L18 6"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">BCUT Pro <span id="engineDot" class="dot dot-ok" title="FFmpeg Engine Ready"></span></div>
+          <div id="engineSub" class="brand-sub">Lossless Video &amp; Audio Studio</div>
+        </div>
+      </div>
+
+      <div class="header-center">
+        <div class="seg-group">
+          <button id="modeTrimBtn" class="seg-btn active">Multi-Clip Join</button>
+          <button id="modeExtendBtn" class="seg-btn">Loop / Extend</button>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div id="filePill" class="file-pill hidden">
+          <span id="mediaTypeTag" class="type-tag">VIDEO</span>
+          <span id="fileNameText" class="file-name" dir="auto">media.mp4</span>
+          <span class="sep">·</span>
+          <span id="fileSizeText" class="file-size">0 MB</span>
+        </div>
+        <button id="openBtn" class="btn" title="Open Video or Audio (Ctrl+O)">Open</button>
+        <button id="helpBtn" class="btn btn-icon" title="Keyboard Shortcuts">?</button>
+      </div>
+    </header>
+
+    <!-- 2. CINEMA & AUDIO STAGE -->
+    <main class="stage" id="stageContainer">
+      <div id="videoWrap" class="video-wrap hidden">
+        <video id="videoPlayer" preload="metadata" playsinline></video>
+      </div>
+
+      <div id="audioStage" class="audio-stage hidden">
+        <div class="audio-badges">
+          <span id="audioStageModeBadge" class="badge badge-blue">AUDIO MASTERING</span>
+          <span id="audioStageInfoBadge" class="badge badge-green">Direct Bitstream Copy</span>
+        </div>
+        <canvas id="audioStageCanvas"></canvas>
+        <div class="audio-meta">
+          <div id="audioStageTitle" class="audio-title" dir="auto">track.mp3</div>
+          <div id="audioStageSub" class="audio-sub">Lossless Multi-Clip Editing</div>
+        </div>
+      </div>
+
+      <div id="dropzone" class="dropzone">
+        <div class="drop-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 16V4M12 4L7 9M12 4L17 9M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+          </svg>
+        </div>
+        <h2>Drop video or audio to start editing</h2>
+        <p>MP4, MKV (H.264 / x265), WebM, MOV, MP3, WAV, FLAC, M4A · Persian paths fully supported</p>
+        <button id="dropzoneOpenBtn" class="btn btn-primary">Choose File...</button>
+      </div>
+
+      <div id="stageLoader" class="stage-loader hidden">
+        <div class="spinner"></div>
+        <span id="stageLoaderText">Loading media...</span>
+      </div>
+
+      <div id="dragOverlay" class="drag-overlay hidden">
+        <div class="drag-box">
+          <h3>Release to load media</h3>
+          <p>Previous clips will reset cleanly for the new file</p>
+        </div>
+      </div>
+
+      <!-- Top Stage HUD -->
+      <div class="stage-hud-top">
+        <div class="hud-card">
+          <span id="currentTimeText" class="mono bold">00:00:00.000</span>
+          <span id="currentFrameText" class="frame-pill mono">F: 0</span>
+        </div>
+        <div class="hud-card">
+          <button id="speedBtn" class="hud-btn mono" title="Playback Speed (↑ / ↓)">1.0×</button>
+          <span id="fpsText" class="mono blue">30 FPS</span>
+          <span class="sep">·</span>
+          <span id="codecText" class="mono muted">Ready</span>
+          <label class="hud-check"><input type="checkbox" id="skipGapsChk" checked /><span>Skip Gaps</span></label>
+          <label class="hud-check"><input type="checkbox" id="loopChk" /><span>Loop</span></label>
+        </div>
+      </div>
+
+      <!-- Persistent Export Success Banner with Immediate Open Folder -->
+      <div id="exportBanner" class="export-banner hidden">
+        <span class="export-check">✓</span>
+        <span id="exportBannerText" class="export-banner-text" dir="auto">Saved</span>
+        <button id="exportBannerOpenBtn" class="btn btn-sm btn-primary">📂 Open Folder</button>
+        <button id="exportBannerCloseBtn" class="banner-close" title="Dismiss">✕</button>
+      </div>
+
+      <!-- Bottom Stage HUD -->
+      <div class="stage-hud-bottom">
+        <div class="hud-card inspector">
+          <span class="insp-item"><small>CLIPS</small> <b id="clipCountText" class="mono">0</b></span>
+          <span class="insp-item red"><small>REMOVED</small> <b id="removedDurText" class="mono">-00:00:00.000</b></span>
+          <span class="insp-item green"><small>OUTPUT</small> <b id="outputDurText" class="mono">00:00:00.000</b></span>
+          <span id="loopCountWrap" class="insp-item blue hidden">
+            <small>REPEAT</small>
+            <input id="loopCountInput" type="number" min="2" max="50" value="2" />
+            <small>×</small>
+          </span>
+        </div>
+
+        <div class="hud-card volume-card">
+          <button id="muteBtn" class="hud-btn" title="Mute / Unmute">🔊</button>
+          <input id="volumeSlider" type="range" min="0" max="1" step="0.02" value="1" />
+        </div>
+      </div>
+
+      <!-- Toast Notification -->
+      <div id="toast" class="toast hidden">
+        <span id="toastDot" class="dot dot-ok"></span>
+        <span id="toastMsg">Ready</span>
+      </div>
+    </main>
+
+    <!-- 3. MULTI-CLIP TIMELINE DOCK -->
+    <section class="timeline-dock">
+      <div class="timeline-toolbar">
+        <div class="tool-left">
+          <div class="seg-group">
+            <button id="setInBtn" class="seg-btn green" title="Mark Clip Start (I)">[ Clip In (I)</button>
+            <button id="setOutBtn" class="seg-btn green" title="Mark Clip End &amp; Add (O)">Clip Out (O) ]</button>
+            <button id="splitBtn" class="seg-btn amber" title="Split active clip at Playhead (S)">Split (S)</button>
+          </div>
+
+          <div class="seg-group">
+            <button id="autoSilenceBtn" class="seg-btn blue" title="Auto-keep speech clips &amp; cut pauses >0.7s (Undoable with Ctrl+Z)">Auto Cut Silence</button>
+            <button id="rotateBtn" class="seg-btn" title="Lossless 90° clockwise rotation via metadata (R)">Rotate (R)</button>
+          </div>
+
+          <div id="kfGroup" class="seg-group hidden">
+            <button id="prevKfBtn" class="seg-btn amber" title="Previous Keyframe (K)">◀ KF (K)</button>
+            <button id="nextKfBtn" class="seg-btn amber" title="Next Keyframe (L)">KF (L) ▶</button>
+          </div>
+
+          <div class="seg-group">
+            <button id="undoBtn" class="seg-btn" disabled title="Undo (Ctrl+Z)">↶ Undo</button>
+            <button id="redoBtn" class="seg-btn" disabled title="Redo (Ctrl+Y)">↷ Redo</button>
+            <button id="clearBtn" class="seg-btn" title="Clear all clips">Clear</button>
+            <button id="resetBtn" class="seg-btn" title="Reset to full range">Full Range</button>
+          </div>
+        </div>
+
+        <div class="tool-right">
+          <span id="waveformBadge" class="wf-badge hidden"><span class="mini-spin"></span>Waveform...</span>
+          <button id="zoomResetBtn" class="btn btn-sm hidden" title="Reset Zoom to 1.0x">1.0× ✕</button>
+          <span class="muted">Source</span>
+          <span id="totalDurText" class="mono bold">00:00:00.000</span>
+        </div>
+      </div>
+
+      <div id="clipChipsBar" class="clip-chips hidden"></div>
+
+      <div class="canvas-wrap" id="timelineWrap">
+        <canvas id="timelineCanvas"></canvas>
+        <div id="hoverTip" class="hover-tip mono hidden">00:00:00.000</div>
+      </div>
+    </section>
+
+    <!-- 4. BOTTOM TRANSPORT & INSTANT SAVE BAR -->
+    <footer class="transport-bar">
+      <div class="transport-hint">Wheel = Zoom · Shift+Wheel = Pan</div>
+
+      <div class="transport-center">
+        <button id="longBackBtn" class="btn jump-btn" title="Back 10s (←)"><b>-10s</b><small>←</small></button>
+        <button id="shortBackBtn" class="btn jump-btn" title="Back 1s ([)"><b>-1s</b><small>[</small></button>
+        <button id="frameBackBtn" class="btn jump-btn amber" title="Back 1 frame (,)"><b>-1f</b><small>,</small></button>
+        <button id="playBtn" class="btn btn-play" title="Play / Pause (Space)">▶</button>
+        <button id="frameFwdBtn" class="btn jump-btn amber" title="Forward 1 frame (.)"><b>+1f</b><small>.</small></button>
+        <button id="shortFwdBtn" class="btn jump-btn" title="Forward 1s (])"><b>+1s</b><small>]</small></button>
+        <button id="longFwdBtn" class="btn jump-btn" title="Forward 10s (→)"><b>+10s</b><small>→</small></button>
+      </div>
+
+      <div class="transport-right">
+        <button id="openFolderBtn" class="btn btn-folder hidden" title="Show last saved file in Explorer">📂 Open Folder</button>
+        <button id="saveAsBtn" class="btn" title="Save to custom location (Ctrl+Shift+S)">Save As...</button>
+        <button id="cancelExportBtn" class="btn btn-danger hidden" title="Cancel active export">Cancel</button>
+        <button id="saveBtn" class="btn btn-save" title="Instant Save in same folder (Ctrl+S or Ctrl+E)">
+          <span id="saveBtnLabel">Save</span>
+          <span id="saveBtnTime" class="save-pill mono">00:00:00.000</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Save / Normalize Prompt Modal -->
+  <div id="saveChoiceModal" class="modal-backdrop hidden">
+    <div class="modal-card save-modal">
+      <div class="modal-head">
+        <div>
+          <h3 id="saveChoiceTitle">Export Audio Option</h3>
+          <div id="saveChoiceSub" class="modal-sub">Normalize audio volume on exported clip(s)?</div>
+        </div>
+        <button id="closeSaveChoiceBtn" class="btn btn-icon" title="Cancel (Esc)">✕</button>
+      </div>
+
+      <div class="choice-stack">
+        <button id="saveCopyChoiceBtn" class="choice-card choice-fast">
+          <div class="choice-main">
+            <div class="choice-title">⚡ Direct Stream Copy (No Normalize)</div>
+            <div class="choice-desc">Fastest export · Zero re-encoding · Keeps original audio &amp; video bit-for-bit</div>
+          </div>
+          <kbd>Enter</kbd>
+        </button>
+
+        <button id="saveNormChoiceBtn" class="choice-card choice-norm">
+          <div class="choice-main">
+            <div class="choice-title">🎚️ Normalize Audio (-1.0 dB Standard)</div>
+            <div class="choice-desc">Audition-style peak boost on exported clip(s) only · Video stays lossless (-c:v copy)</div>
+          </div>
+          <kbd>N</kbd>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shortcuts Modal -->
+  <div id="helpModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Keyboard Shortcuts</h3>
+        <button id="closeHelpBtn" class="btn btn-icon">✕</button>
+      </div>
+      <div class="shortcut-grid">
+        <span>Play / Pause</span><kbd>Space</kbd>
+        <span>Mark Clip In / Out</span><kbd>I / O</kbd>
+        <span>Split Clip at Playhead</span><kbd>S</kbd>
+        <span>Rotate 90° (Lossless)</span><kbd>R</kbd>
+        <span>Frame Step</span><kbd>, / .</kbd>
+        <span>Prev / Next Keyframe</span><kbd>K / L</kbd>
+        <span>Short / Long Jump</span><kbd>[ ] / ← →</kbd>
+        <span>Playback Speed</span><kbd>↑ / ↓</kbd>
+        <span>Zoom / Pan Timeline</span><kbd>Wheel / Shift</kbd>
+        <span>Undo / Redo</span><kbd>Ctrl+Z / Y</kbd>
+        <span>Save (Same Folder)</span><kbd>Ctrl+S / E</kbd>
+        <span>Save As...</span><kbd>Ctrl+Shift+S</kbd>
+        <span>Open File</span><kbd>Ctrl+O</kbd>
+      </div>
+    </div>
+  </div>
+
+  <script src="timeline.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

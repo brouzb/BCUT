@@ -1,21 +1,18 @@
-# Build & IDE artifacts
-bin/
-obj/
-.vs/
-.vscode/
-*.user
-*.suo
-*.cache
+# Rust & Tauri build artifacts
+/src-tauri/target/
+/src-tauri/gen/
 *.pdb
 *.log
 
-# Compiled & embedded binaries (shipped via GitHub Releases, never in Git history)
+# Embedded & compiled binaries (built via GitHub Actions, shipped via Releases)
+/src-tauri/assets/
 *.exe
+*.zst
 *.dll
 SingleExe/
-publish/
+last_report.txt
 
-# Local media files (prevent accidental upload of test clips)
+# Local media files
 *.mp4
 *.mkv
 *.mov
