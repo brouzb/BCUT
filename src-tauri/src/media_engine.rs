@@ -362,7 +362,7 @@ fn parse_after_key(line: &str, key: &str) -> Option<f64> {
     tok.parse::<f64>().ok()
 }
 
-pub fn create_hevc_mp4_preview(input_path: &Path) -> Result<PathBuf, String> {
+pub fn create_compatible_preview(input_path: &Path) -> Result<(PathBuf, bool), String> {
     let ffmpeg = resolve_ffmpeg_path().ok_or_else(|| "FFmpeg engine not found".to_string())?;
     let session = get_session_dir();
 
@@ -375,40 +375,69 @@ pub fn create_hevc_mp4_preview(input_path: &Path) -> Result<PathBuf, String> {
         }
     }
 
-    let seq = PREVIEW_SEQ.fetch_add(1, Ordering::Relaxed);
-    let out_path = session.join(format!("preview_{}.mp4", seq));
     let probe = probe_media(input_path);
+    let web_video = matches!(
+        probe.video_codec.as_str(),
+        "h264" | "hevc" | "h265" | "vp8" | "vp9" | "av1"
+    );
 
-    let mut cmd = ffmpeg_cmd(&ffmpeg);
-    cmd.args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+    if web_video {
+        let seq = PREVIEW_SEQ.fetch_add(1, Ordering::Relaxed);
+        let out_path = session.join(format!("preview_{}.mp4", seq));
+
+        let mut cmd = ffmpeg_cmd(&ffmpeg);
+        cmd.args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+            .arg(input_path)
+            .args(["-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn", "-c:v", "copy"]);
+
+        if probe.is_hevc {
+            cmd.args(["-tag:v", "hvc1"]);
+        }
+
+        if matches!(probe.audio_codec.as_str(), "aac" | "mp3") {
+            cmd.args(["-c:a", "copy"]);
+        } else {
+            cmd.args(["-c:a", "aac", "-b:a", "128k"]);
+        }
+
+        cmd.arg(&out_path);
+
+        if let Ok(out) = cmd
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .output()
+        {
+            if out.status.success() && out_path.exists() {
+                return Ok((out_path, false));
+            }
+        }
+        let _ = fs::remove_file(&out_path);
+    }
+
+    // Fallback for non-browser video codecs (e.g. Apple ProRes / MJPEG / DNxHD in MOV):
+    // generate a fast audio-only preview so Waveform Preview Mode plays sound cleanly
+    let seq = PREVIEW_SEQ.fetch_add(1, Ordering::Relaxed);
+    let audio_path = session.join(format!("preview_{}.m4a", seq));
+    let mut acmd = ffmpeg_cmd(&ffmpeg);
+    acmd.args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
         .arg(input_path)
-        .args(["-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy"]);
+        .args(["-vn", "-sn", "-dn", "-map", "0:a:0?", "-c:a", "aac", "-b:a", "128k"])
+        .arg(&audio_path);
 
-    if probe.is_hevc {
-        cmd.args(["-tag:v", "hvc1"]);
-    }
-
-    if matches!(probe.audio_codec.as_str(), "aac" | "mp3") {
-        cmd.args(["-c:a", "copy"]);
-    } else {
-        cmd.args(["-c:a", "aac", "-b:a", "128k"]);
-    }
-
-    cmd.arg(&out_path);
-
-    let out = cmd
+    let aout = acmd
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .output()
-        .map_err(|e| format!("Preview remux failed: {e}"))?;
+        .map_err(|e| format!("Audio preview failed: {e}"))?;
 
-    if !out.status.success() || !out_path.exists() {
-        let err = String::from_utf8_lossy(&out.stderr);
+    if !aout.status.success() || !audio_path.exists() {
+        let err = String::from_utf8_lossy(&aout.stderr);
         return Err(format!("Preview remux error: {}", err.trim()));
     }
 
-    Ok(out_path)
+    Ok((audio_path, true))
 }
 
 pub fn generate_smart_output_path(
@@ -606,7 +635,7 @@ pub fn export_segments(req: ExportRequest) -> Result<ExportResult, String> {
         if req.is_audio {
             cmd.args(["-vn", "-sn", "-dn"]);
         } else {
-            cmd.args(["-map", "0:v?", "-map", "0:a?", "-sn", "-dn"]);
+            cmd.args(["-map", "0:v:0?", "-map", "0:a?", "-sn", "-dn"]);
         }
 
         if gain_db >= 0.25 {
@@ -701,7 +730,7 @@ pub fn export_segments(req: ExportRequest) -> Result<ExportResult, String> {
             if req.is_audio {
                 slice_cmd.args(["-vn", "-sn", "-dn"]);
             } else {
-                slice_cmd.args(["-map", "0:v?", "-map", "0:a?", "-sn", "-dn"]);
+                slice_cmd.args(["-map", "0:v:0?", "-map", "0:a?", "-sn", "-dn"]);
             }
             slice_cmd.args(["-c", "copy", "-avoid_negative_ts", "make_zero"]);
             slice_cmd.arg(&seg_path);

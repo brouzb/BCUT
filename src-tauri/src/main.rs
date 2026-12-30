@@ -6,7 +6,7 @@ mod mp4_keyframes;
 mod stream_server;
 mod workspace;
 
-use models::{ExportRequest, ExportResult, KeepSegment, MediaInfo, WaveformResult};
+use models::{ExportRequest, ExportResult, KeepSegment, MediaInfo, PreviewResult, WaveformResult};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use stream_server::MediaStreamServer;
@@ -137,15 +137,18 @@ async fn load_media(path: String, state: State<'_, AppState>) -> Result<MediaInf
 }
 
 #[tauri::command]
-async fn create_hevc_preview(path: String, state: State<'_, AppState>) -> Result<String, String> {
+async fn create_compatible_preview(path: String, state: State<'_, AppState>) -> Result<PreviewResult, String> {
     let path_buf = PathBuf::from(&path);
-    let preview_path = tauri::async_runtime::spawn_blocking(move || {
-        media_engine::create_hevc_mp4_preview(&path_buf)
+    let (preview_path, audio_only) = tauri::async_runtime::spawn_blocking(move || {
+        media_engine::create_compatible_preview(&path_buf)
     })
     .await
     .map_err(|e| format!("Worker error: {e}"))??;
 
-    Ok(state.server.register_file(preview_path))
+    Ok(PreviewResult {
+        stream_url: state.server.register_file(preview_path),
+        audio_only,
+    })
 }
 
 #[tauri::command]
@@ -228,7 +231,7 @@ fn main() {
             pick_media_file,
             pick_save_path,
             load_media,
-            create_hevc_preview,
+            create_compatible_preview,
             extract_waveform,
             detect_silence,
             export_media,

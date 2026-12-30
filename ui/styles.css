@@ -369,3 +369,16 @@ kbd {
 .choice-norm:hover { border-color: #3b82f6; }
 .choice-title { font-size: 13px; font-weight: 700; margin-bottom: 3px; }
 .choice-desc { font-size: 11px; color: var(--muted); line-height: 1.4; }
+/* Razor Tool Guide & Active State */
+.canvas-wrap.razor-mode,
+.canvas-wrap.razor-mode canvas { cursor: crosshair !important; }
+.razor-guide {
+  position: absolute; top: 0; bottom: 0; width: 1.5px;
+  background: #f87171; pointer-events: none; z-index: 15;
+  box-shadow: 0 0 6px rgba(248, 113, 113, 0.7);
+}
+.seg-btn.razor-active {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: #ef4444;
+  color: #fecaca;
+}

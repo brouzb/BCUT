@@ -15,6 +15,7 @@
     segments: [],
     isUntouchedDefault: true,
     pendingIn: null,
+    toolMode: 'select',
     undoStack: [],
     redoStack: [],
     rotation: 0,
@@ -107,19 +108,22 @@
   function snapshot() {
     return {
       isUntouchedDefault: state.isUntouchedDefault,
-      segments: state.segments.map(s => ({ start: s.start, end: s.end }))
+      segments: state.segments.map((s) => ({ start: s.start, end: s.end }))
     };
   }
+
   function restore(snap) {
     state.isUntouchedDefault = snap.isUntouchedDefault;
-    state.segments = snap.segments.map(s => ({ start: s.start, end: s.end }));
+    state.segments = snap.segments.map((s) => ({ start: s.start, end: s.end }));
     state.pendingIn = null;
   }
+
   function pushUndo() {
     state.undoStack.push(snapshot());
     if (state.undoStack.length > 60) state.undoStack.shift();
     state.redoStack = [];
   }
+
   function undo() {
     if (!state.undoStack.length) return;
     state.redoStack.push(snapshot());
@@ -127,6 +131,7 @@
     refreshAllUI();
     showToast('Undo applied', 'ok');
   }
+
   function redo() {
     if (!state.redoStack.length) return;
     state.undoStack.push(snapshot());
@@ -137,11 +142,11 @@
 
   function normalizeSegments() {
     const ordered = state.segments
-      .map(s => ({
+      .map((s) => ({
         start: Math.max(0, Math.min(state.duration, Math.min(s.start, s.end))),
         end: Math.max(0, Math.min(state.duration, Math.max(s.start, s.end)))
       }))
-      .filter(s => s.end - s.start >= 0.03)
+      .filter((s) => s.end - s.start >= 0.03)
       .sort((a, b) => a.start - b.start);
 
     const out = [];
@@ -191,7 +196,7 @@
       return showToast(`Clip #1 set to 00:00.0–${fmtShort(t)}`, 'ok');
     }
 
-    const inside = state.segments.find(s => t > s.start + 0.04 && t < s.end - 0.01);
+    const inside = state.segments.find((s) => t > s.start + 0.04 && t < s.end - 0.01);
     if (inside) {
       pushUndo();
       inside.end = t;
@@ -202,11 +207,18 @@
     showToast('Mark Clip In (I) first, then press Out (O)', 'warn');
   }
 
-  function splitAtPlayhead() {
+  function splitAtTime(rawTime, fromRazor = false) {
     if (!state.media || state.duration <= 0.01) return showToast('Load a file first', 'warn');
-    const t = Math.max(0, Math.min(state.duration, getCurrentTime()));
-    const idx = state.segments.findIndex(s => t > s.start + 0.08 && t < s.end - 0.08);
-    if (idx < 0) return showToast('Place playhead inside an active clip to split (S)', 'warn');
+    const t = Math.max(0, Math.min(state.duration, rawTime));
+    const idx = state.segments.findIndex((s) => t > s.start + 0.08 && t < s.end - 0.08);
+    if (idx < 0) {
+      return showToast(
+        fromRazor
+          ? 'Click inside an active green clip to cut with Razor (C)'
+          : 'Place playhead inside an active clip to cut (Ctrl+K)',
+        'warn'
+      );
+    }
 
     pushUndo();
     state.isUntouchedDefault = false;
@@ -214,7 +226,11 @@
     state.segments[idx].end = t;
     state.segments.splice(idx + 1, 0, { start: t, end: origEnd });
     refreshAllUI();
-    showToast(`Split @ ${fmtShort(t)} · ${state.segments.length} clips`, 'ok');
+    showToast(`Cut @ ${fmtShort(t)} · ${state.segments.length} clips`, 'ok');
+  }
+
+  function splitAtPlayhead() {
+    splitAtTime(getCurrentTime(), false);
   }
 
   function rotate90() {
@@ -228,44 +244,57 @@
   function applyVideoRotation() {
     if (state.rotation === 90 || state.rotation === 270) {
       const wrap = $('videoWrap');
-      const scale = Math.min(wrap.clientWidth / Math.max(1, video.clientHeight), wrap.clientHeight / Math.max(1, video.clientWidth), 1);
+      const scale = Math.min(
+        wrap.clientWidth / Math.max(1, video.clientHeight),
+        wrap.clientHeight / Math.max(1, video.clientWidth),
+        1
+      );
       video.style.transform = `rotate(${state.rotation}deg) scale(${scale.toFixed(3)})`;
     } else {
       video.style.transform = state.rotation === 180 ? 'rotate(180deg)' : 'none';
     }
   }
 
-  /* ================= MEDIA LOADING & MKV BLACK-SCREEN FIX ================= */
-  async function handleUnplayableVideo(myToken) {
+  /* ================= MEDIA LOADING & MOV/MKV FALLBACK ================= */
+  function switchToWaveformPreview(subtitleNote) {
+    setStageLoader(null);
+    state.useAudioStage = true;
+    $('videoWrap').classList.add('hidden');
+    $('audioStage').classList.remove('hidden');
+    $('audioStageModeBadge').textContent = 'VIDEO · WAVEFORM PREVIEW';
+    $('audioStageInfoBadge').textContent = subtitleNote || 'Video track preserved 100% on Save (no external codec needed)';
+    $('codecText').textContent = `${(state.media.videoCodec || 'VIDEO').toUpperCase()} · Video Ready`;
+    $('audioStageTitle').textContent = state.media.fileName;
+    $('audioStageSub').textContent = `${state.media.container} Video · ${(state.media.videoCodec || 'VIDEO').toUpperCase()} · Full video & audio exported losslessly`;
+    drawAudioStage($('audioStageCanvas'), timeline.peaks, timeline.peaksPerSec, state.duration, getCurrentTime());
+  }
+
+  async function handleUnplayableVideo(myToken, reasonText = null) {
     if (myToken !== state.loadToken || !state.media || state.isAudio) return;
     clearTimeout(state.blackCheckTimer);
 
     const canTryRemux = !state.hevcFallbackTried
-      && (state.media.isHevc || state.media.container === 'MKV')
+      && (state.media.isHevc || state.media.container === 'MKV' || state.media.container === 'MOV')
       && state.media.fileSizeBytes <= 1600 * 1024 * 1024;
 
     if (canTryRemux) {
       state.hevcFallbackTried = true;
-      setStageLoader('Fixing MKV preview (lossless remux)...');
+      setStageLoader(reasonText || `Preparing ${state.media.container || 'video'} preview (lossless remux)...`);
       try {
-        const previewUrl = await invoke('create_hevc_preview', { path: state.media.filePath });
+        const preview = await invoke('create_compatible_preview', { path: state.media.filePath });
         if (myToken !== state.loadToken) return;
-        video.src = previewUrl;
+        if (preview.audioOnly) {
+          switchToWaveformPreview('Video track preserved 100% on Save · Audio preview active');
+          showToast(`${state.media.container} video codec uses Waveform mode (Audio & Lossless Save active)`, 'warn');
+        }
+        video.src = preview.streamUrl;
         video.load();
         syncPlayBtn();
         return;
       } catch (_) {}
     }
 
-    setStageLoader(null);
-    state.useAudioStage = true;
-    $('videoWrap').classList.add('hidden');
-    $('audioStage').classList.remove('hidden');
-    $('audioStageModeBadge').textContent = 'WAVEFORM PREVIEW MODE';
-    $('audioStageInfoBadge').textContent = 'Codec not decoded by Windows — Lossless Cut & Save works 100%';
-    $('audioStageTitle').textContent = state.media.fileName;
-    $('audioStageSub').textContent = `${state.media.container} · ${(state.media.videoCodec || 'VIDEO').toUpperCase()} · Cut, Join & Save work at full lossless speed`;
-    drawAudioStage($('audioStageCanvas'), timeline.peaks, timeline.peaksPerSec, state.duration, getCurrentTime());
+    switchToWaveformPreview();
     showToast('Preview codec unsupported — Waveform mode active (Lossless Save works)', 'warn');
   }
 
@@ -274,6 +303,7 @@
     const myToken = ++state.loadToken;
     clearTimeout(state.blackCheckTimer);
     clearTimeout(state.pendingSeekTimer);
+    stopPlaybackLoop();
     hideExportBanner();
     closeSavePrompt();
 
@@ -286,6 +316,7 @@
     state.segments = [];
     state.isUntouchedDefault = true;
     state.pendingIn = null;
+    setToolMode('select', false);
     state.undoStack = [];
     state.redoStack = [];
     state.rotation = 0;
@@ -351,11 +382,22 @@
         setStageLoader('Buffering video preview...');
       }
 
-      video.src = info.streamUrl;
       video.playbackRate = 1.0;
       video.volume = parseFloat($('volumeSlider').value);
-      video.load();
-      syncPlayBtn();
+
+      const webAudioCodecs = new Set(['aac', 'mp3', 'opus', 'vorbis', 'flac', '']);
+      const needsMovMkvPreview = !info.isAudio
+        && (info.container === 'MOV' || info.container === 'MKV')
+        && !webAudioCodecs.has((info.audioCodec || '').toLowerCase())
+        && info.fileSizeBytes <= 1600 * 1024 * 1024;
+
+      if (needsMovMkvPreview) {
+        handleUnplayableVideo(myToken, `Preparing ${info.container} audio preview...`);
+      } else {
+        video.src = info.streamUrl;
+        video.load();
+        syncPlayBtn();
+      }
 
       timeline.duration = state.duration;
       timeline.keyframes = info.keyframes || [];
@@ -396,10 +438,10 @@
       }
     }
 
-    if (!state.isAudio && (video.videoWidth === 0 || video.videoHeight === 0)) {
+    if (!state.isAudio && !state.useAudioStage && (video.videoWidth === 0 || video.videoHeight === 0)) {
       clearTimeout(state.blackCheckTimer);
       state.blackCheckTimer = setTimeout(() => {
-        if (myToken === state.loadToken && !state.isAudio && (video.videoWidth === 0 || video.videoHeight === 0)) {
+        if (myToken === state.loadToken && !state.isAudio && !state.useAudioStage && (video.videoWidth === 0 || video.videoHeight === 0)) {
           handleUnplayableVideo(myToken);
         }
       }, 450);
@@ -410,7 +452,7 @@
   video.addEventListener('loadeddata', () => {
     if (!state.media) return;
     const myToken = state.loadToken;
-    if (!state.isAudio) {
+    if (!state.isAudio && !state.useAudioStage) {
       if (video.videoWidth > 0 && video.videoHeight > 0) {
         clearTimeout(state.blackCheckTimer);
         setStageLoader(null);
@@ -421,19 +463,21 @@
       }
     } else {
       setStageLoader(null);
-      showToast(`Ready: ${state.media.fileName}`, 'ok');
+      if (state.isAudio) {
+        showToast(`Ready: ${state.media.fileName}`, 'ok');
+      }
     }
     syncPlayBtn();
   });
 
   video.addEventListener('canplay', () => {
-    if (state.media && (state.isAudio || video.videoWidth > 0)) {
+    if (state.media && (state.isAudio || state.useAudioStage || video.videoWidth > 0)) {
       setStageLoader(null);
     }
   });
 
   video.addEventListener('error', () => {
-    if (!state.media || state.isAudio) return;
+    if (!state.media || state.isAudio || state.useAudioStage) return;
     handleUnplayableVideo(state.loadToken);
   });
 
@@ -443,7 +487,7 @@
   video.addEventListener('ended', () => { stopPlaybackLoop(); syncPlayBtn(); });
   video.addEventListener('emptied', () => { stopPlaybackLoop(); syncPlayBtn(); });
 
-  /* ================= PLAYBACK & 60FPS SYNC LOOP ================= */
+  /* ================= EVENT-DRIVEN PLAYBACK LOOP (0% IDLE CPU) ================= */
   function getCurrentTime() {
     return Number.isFinite(video.currentTime) ? video.currentTime : timeline.currentTime;
   }
@@ -494,9 +538,9 @@
     }
     if (state.segments.length > 0) {
       const cur = getCurrentTime();
-      const inAny = state.segments.some(s => cur >= s.start - 0.04 && cur < s.end - 0.05);
+      const inAny = state.segments.some((s) => cur >= s.start - 0.04 && cur < s.end - 0.05);
       if (!inAny) {
-        const next = state.segments.find(s => s.start > cur) || state.segments[0];
+        const next = state.segments.find((s) => s.start > cur) || state.segments[0];
         video.currentTime = next.start;
       }
     }
@@ -547,9 +591,9 @@
             return;
           }
         } else if ($('skipGapsChk').checked) {
-          const inAny = segs.some(s => cur >= s.start - 0.04 && cur < s.end - 0.01);
+          const inAny = segs.some((s) => cur >= s.start - 0.04 && cur < s.end - 0.01);
           if (!inAny) {
-            const next = segs.find(s => s.start > cur + 0.01);
+            const next = segs.find((s) => s.start > cur + 0.01);
             if (next) {
               video.currentTime = next.start;
               cur = next.start;
@@ -765,14 +809,18 @@
     const cur = getCurrentTime();
     let target = cur;
     if (dir < 0) {
-      let lo = 0, hi = kfs.length - 1, found = 0;
+      let lo = 0;
+      let hi = kfs.length - 1;
+      let found = 0;
       while (lo <= hi) {
         const mid = (lo + hi) >> 1;
         if (kfs[mid] < cur - 0.04) { found = mid; lo = mid + 1; } else { hi = mid - 1; }
       }
       target = kfs[found];
     } else {
-      let lo = 0, hi = kfs.length - 1, found = kfs.length - 1;
+      let lo = 0;
+      let hi = kfs.length - 1;
+      let found = kfs.length - 1;
       while (lo <= hi) {
         const mid = (lo + hi) >> 1;
         if (kfs[mid] > cur + 0.04) { found = mid; hi = mid - 1; } else { lo = mid + 1; }
@@ -781,6 +829,51 @@
     }
     seekTo(target, false);
     showToast(`Keyframe @ ${fmtTimecode(target)}`, 'ok');
+  }
+
+  function stepFrame(deltaFrames) {
+    if (!state.media) return;
+    video.pause();
+    syncPlayBtn();
+    const frameDur = 1 / Math.max(1, state.fps);
+    const nudge = deltaFrames > 0 ? 0.0005 : -0.0005;
+    seekTo(getCurrentTime() + deltaFrames * frameDur + nudge, false);
+  }
+
+  /* ================= RAZOR & SELECT TOOL (PREMIERE STYLE) ================= */
+  function setToolMode(mode, notify = true) {
+    const next = mode === 'razor' ? 'razor' : 'select';
+    if (state.toolMode === next) return;
+    state.toolMode = next;
+    const isRazor = next === 'razor';
+    $('selectToolBtn').classList.toggle('active', !isRazor);
+    $('razorToolBtn').classList.toggle('razor-active', isRazor);
+    $('timelineWrap').classList.toggle('razor-mode', isRazor);
+    if (!isRazor) $('razorGuide').classList.add('hidden');
+    if (notify) {
+      showToast(
+        isRazor ? 'Razor Tool (C) — Click active clip to cut · V for Select' : 'Select Tool (V)',
+        'ok'
+      );
+    }
+  }
+
+  function clientXToTimelineSec(clientX) {
+    const canvas = $('timelineCanvas');
+    const rect = canvas.getBoundingClientRect();
+    const w = rect.width;
+    if (w <= 0 || state.duration <= 0) return null;
+    const relX = Math.max(0, Math.min(w, clientX - rect.left));
+    const vStart = timeline.viewStart || 0;
+    const vDur = timeline.viewDur || state.duration;
+    if (typeof timeline.secToX === 'function') {
+      const x0 = timeline.secToX(vStart, w);
+      const x1 = timeline.secToX(vStart + vDur, w);
+      if (x1 > x0 + 1) {
+        return Math.max(0, Math.min(state.duration, vStart + ((relX - x0) / (x1 - x0)) * vDur));
+      }
+    }
+    return Math.max(0, Math.min(state.duration, vStart + (relX / w) * vDur));
   }
 
   /* ================= BUTTONS, SHORTCUTS & TAURI DRAG-DROP ================= */
@@ -796,6 +889,37 @@
   $('setInBtn').onclick = markIn;
   $('setOutBtn').onclick = markOut;
   $('splitBtn').onclick = splitAtPlayhead;
+  $('selectToolBtn').onclick = () => setToolMode('select', true);
+  $('razorToolBtn').onclick = () => setToolMode('razor', true);
+
+  const tlWrapEl = $('timelineWrap');
+  const razorGuideEl = $('razorGuide');
+  tlWrapEl.addEventListener('pointermove', (e) => {
+    if (state.toolMode !== 'razor' || !state.media) {
+      razorGuideEl.classList.add('hidden');
+      return;
+    }
+    const wrapRect = tlWrapEl.getBoundingClientRect();
+    const x = Math.max(0, Math.min(wrapRect.width, e.clientX - wrapRect.left));
+    razorGuideEl.style.left = `${x}px`;
+    razorGuideEl.classList.remove('hidden');
+  });
+  tlWrapEl.addEventListener('pointerleave', () => razorGuideEl.classList.add('hidden'));
+
+  $('timelineCanvas').addEventListener('pointerdown', (e) => {
+    if (state.toolMode !== 'razor' || e.button !== 0 || !state.media) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const sec = clientXToTimelineSec(e.clientX);
+    if (sec !== null) splitAtTime(sec, true);
+  }, true);
+
+  $('timelineCanvas').addEventListener('mousedown', (e) => {
+    if (state.toolMode !== 'razor' || e.button !== 0 || !state.media) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+
   $('autoSilenceBtn').onclick = runAutoSilence;
   $('rotateBtn').onclick = rotate90;
   $('prevKfBtn').onclick = () => jumpKeyframe(-1);
@@ -848,8 +972,8 @@
   };
 
   $('playBtn').onclick = togglePlay;
-  $('frameBackBtn').onclick = () => { video.pause(); syncPlayBtn(); seekTo(getCurrentTime() - 1 / state.fps); };
-  $('frameFwdBtn').onclick = () => { video.pause(); syncPlayBtn(); seekTo(getCurrentTime() + 1 / state.fps); };
+  $('frameBackBtn').onclick = () => stepFrame(-1);
+  $('frameFwdBtn').onclick = () => stepFrame(1);
   $('shortBackBtn').onclick = () => seekTo(getCurrentTime() - 1);
   $('shortFwdBtn').onclick = () => seekTo(getCurrentTime() + 1);
   $('longBackBtn').onclick = () => seekTo(getCurrentTime() - 10);
@@ -869,7 +993,6 @@
   };
   $('volumeSlider').oninput = (e) => { video.volume = parseFloat(e.target.value); };
 
-  // Save & Normalize Choice Modal wiring
   $('saveBtn').onclick = () => openSavePrompt(false);
   $('saveAsBtn').onclick = () => openSavePrompt(true);
   $('saveCopyChoiceBtn').onclick = () => executeExport(Boolean(state.pendingSaveAs), false);
@@ -896,7 +1019,6 @@
   $('helpModal').onclick = (e) => { if (e.target === $('helpModal')) $('helpModal').classList.add('hidden'); };
 
   window.addEventListener('keydown', (e) => {
-    // Handle Save Choice Modal shortcuts first
     if (!$('saveChoiceModal').classList.contains('hidden')) {
       if (e.key === 'Escape') { e.preventDefault(); closeSavePrompt(); return; }
       if (e.key === 'Enter') { e.preventDefault(); executeExport(Boolean(state.pendingSaveAs), false); return; }
@@ -909,27 +1031,34 @@
 
     if (ctrl) {
       const k = e.key.toLowerCase();
-      if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
-      if (k === 'y') { e.preventDefault(); redo(); return; }
-      if (k === 's') { e.preventDefault(); openSavePrompt(e.shiftKey); return; }
-      if (k === 'e') { e.preventDefault(); openSavePrompt(false); return; }
-      if (k === 'o') { e.preventDefault(); openDialog(); return; }
+      if (k === 'z' || e.code === 'KeyZ') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+      if (k === 'y' || e.code === 'KeyY') { e.preventDefault(); redo(); return; }
+      if (k === 's' || e.code === 'KeyS') { e.preventDefault(); openSavePrompt(e.shiftKey); return; }
+      if (k === 'e' || e.code === 'KeyE') { e.preventDefault(); openSavePrompt(false); return; }
+      if (k === 'k' || e.code === 'KeyK') { e.preventDefault(); splitAtPlayhead(); return; }
+      if (k === 'o' || e.code === 'KeyO') { e.preventDefault(); openDialog(); return; }
+      return;
     }
+    if (e.altKey) return;
 
     switch (e.code) {
       case 'Space': e.preventDefault(); togglePlay(); break;
+      case 'Escape': if (state.toolMode === 'razor') { e.preventDefault(); setToolMode('select', true); } break;
       case 'KeyI': e.preventDefault(); markIn(); break;
       case 'KeyO': e.preventDefault(); markOut(); break;
-      case 'KeyS': e.preventDefault(); splitAtPlayhead(); break;
+      case 'KeyC': e.preventDefault(); setToolMode('razor', true); break;
+      case 'KeyV': e.preventDefault(); setToolMode('select', true); break;
       case 'KeyR': e.preventDefault(); rotate90(); break;
       case 'KeyK': e.preventDefault(); jumpKeyframe(-1); break;
       case 'KeyL': e.preventDefault(); jumpKeyframe(1); break;
-      case 'Comma': e.preventDefault(); video.pause(); syncPlayBtn(); seekTo(getCurrentTime() - 1 / state.fps); break;
-      case 'Period': e.preventDefault(); video.pause(); syncPlayBtn(); seekTo(getCurrentTime() + 1 / state.fps); break;
-      case 'BracketLeft': e.preventDefault(); seekTo(getCurrentTime() - 1); break;
-      case 'BracketRight': e.preventDefault(); seekTo(getCurrentTime() + 1); break;
-      case 'ArrowLeft': e.preventDefault(); seekTo(getCurrentTime() - 10); break;
-      case 'ArrowRight': e.preventDefault(); seekTo(getCurrentTime() + 10); break;
+      case 'ArrowLeft':
+      case 'KeyS':
+      case 'Comma': e.preventDefault(); stepFrame(e.shiftKey ? -5 : -1); break;
+      case 'ArrowRight':
+      case 'KeyD':
+      case 'Period': e.preventDefault(); stepFrame(e.shiftKey ? 5 : 1); break;
+      case 'BracketLeft': e.preventDefault(); seekTo(getCurrentTime() - (e.shiftKey ? 10 : 1)); break;
+      case 'BracketRight': e.preventDefault(); seekTo(getCurrentTime() + (e.shiftKey ? 10 : 1)); break;
       case 'ArrowUp':
         e.preventDefault();
         state.speedIdx = Math.min(state.speedSteps.length - 1, state.speedIdx + 1);

@@ -16,9 +16,9 @@ BCUT Pro v2 is a native **Rust + Tauri 2** rewrite engineered for instant everyd
 
 ## Download
 
-- **[Download `BCUT.exe` v2.0.1 (4.51 MB)](https://github.com/brouzb/BCUT/releases/latest)**
+- **[Download `BCUT.exe` v2.0.2 (4.51 MB)](https://github.com/brouzb/BCUT/releases/latest)**
 
-> **Zero installation · Zero .NET runtime · Zero leftover cache.** Double-click `BCUT.exe`, drop your file, cut, and save. All temporary session files are automatically removed on exit.
+> **Zero installation · Zero .NET runtime · Zero external codecs · Zero leftover cache.** Double-click `BCUT.exe`, drop your file, cut, and save. All temporary session files are automatically removed on exit.
 
 ---
 
@@ -26,11 +26,12 @@ BCUT Pro v2 is a native **Rust + Tauri 2** rewrite engineered for instant everyd
 
 - **4.5 MB Single-File Portable Executable:** Bundles a custom minimal static FFmpeg 7.1.1 engine (zstd-compressed) inside one standalone `BCUT.exe` (~3.6 MB native Rust core, low-memory WebView2 configuration, and 0% idle CPU when paused).
 - **Lossless Stream-Copy Export (`-c copy`):** Cuts and joins clips directly in the original format and quality with `-noaccurate_seek` for near-instant exports.
+- **Premiere Pro-Style Editing Workflow:** Instant cut at playhead (`Ctrl+K`), Razor tool (`C`) with click-to-cut guide line, Select tool (`V` / `Esc`), 1-frame stepping (`←` / `→`), and 5-frame stepping (`Shift + ←` / `→`).
 - **Opt-In Audition-Style Normalization (`-1.0 dB`):** Prompts on every `Save` / `Save As...` (`Enter` for fastest stream copy, `N` to peak-normalize **only the exported clip(s)** to `-1.0 dB` while keeping video 100% lossless).
-- **Multi-Clip Keep-Segments & 60fps Canvas Timeline:** Mark clips with `I` / `O`, split with `S`, zoom `1x-20x` with mouse wheel, and navigate MP4/MOV keyframes with `K` / `L`.
+- **Multi-Clip Keep-Segments & 60fps Canvas Timeline:** Mark clips with `I` / `O`, zoom `1x-20x` with mouse wheel, and jump between MP4/MOV keyframes with `K` / `L`.
 - **One-Click Auto Cut Silence (Undoable):** Automatically detects pauses longer than `0.7s` and turns speech sections into editable clips with full `Ctrl+Z` / `Ctrl+Y` history.
 - **Lossless 90° Rotation (`R`):** Rotates video via container display-matrix metadata with zero pixel re-encoding.
-- **Broad Format & Unicode/Persian Path Support:** Handles `MP4`, `MKV` (H.264 & HEVC/x265 with auto lossless preview fallback), `WebM`, `MOV`, `AVI`, `TS`, `MP3`, `WAV`, `FLAC`, `M4A`, `AAC`, `OGG`, `WMA`, and `OPUS` — 100% safe with Persian/Unicode folder and file names.
+- **Broad Format & Unicode/Persian Path Support:** Handles `MP4`, `MOV` (H.264/HEVC, PCM/ALAC audio preview remux, safe primary video stream mapping, and lossless video waveform fallback when Windows lacks HEVC/ProRes codecs), `MKV`, `WebM`, `AVI`, `TS`, `MP3`, `WAV`, `FLAC`, `M4A`, `AAC`, `OGG`, `WMA`, and `OPUS` — 100% safe with Persian/Unicode folder and file names.
 - **Cancelable Exports & Instant Open Folder:** Cancel active exports cleanly at any time, and jump straight to the saved file in Explorer from the persistent success banner.
 
 ---
@@ -40,13 +41,15 @@ BCUT Pro v2 is a native **Rust + Tauri 2** rewrite engineered for instant everyd
 | Action | Shortcut |
 |---|---|
 | Play / Pause | `Space` |
+| Instant Cut at Playhead | `Ctrl+K` |
+| Razor Tool / Select Tool | `C` / `V` (or `Esc`) |
+| Frame Step (-1f / +1f) | `←` / `→` (or `S` / `D`, `,` / `.`) |
+| 5-Frame Step (-5f / +5f) | `Shift+←` / `Shift+→` |
 | Mark Clip Start (In) / End (Out) | `I` / `O` |
-| Split Active Clip at Playhead | `S` |
-| Rotate Video 90° (Lossless Metadata) | `R` |
-| Frame Step Back / Forward | `,` / `.` |
+| Jump (-1s / +1s) | `[` / `]` |
+| Jump (-10s / +10s) | `Shift+[` / `Shift+]` |
 | Previous / Next Keyframe (MP4/MOV) | `K` / `L` |
-| Short Jump (-1s / +1s) | `[` / `]` |
-| Long Jump (-10s / +10s) | `←` / `→` |
+| Rotate Video 90° (Lossless Metadata) | `R` |
 | Playback Speed (`0.5×` – `2.0×`) | `↑` / `↓` |
 | Timeline Zoom / Horizontal Pan | `Mouse Wheel` / `Shift + Wheel` |
 | Undo / Redo | `Ctrl+Z` / `Ctrl+Y` |
@@ -68,16 +71,16 @@ BCUT Pro v2 is a native **Rust + Tauri 2** rewrite engineered for instant everyd
 │   ├── tauri.conf.json            # Tauri 2 window & asset config
 │   └── src/
 │       ├── main.rs                # Tauri commands, low-RAM WebView2 flags & session lifecycle
-│       ├── media_engine.rs        # FFmpeg copy/normalize/silence/rotate engine + PID cancel
+│       ├── media_engine.rs        # FFmpeg copy/normalize/silence/rotate/MOV preview engine
 │       ├── mp4_keyframes.rs       # Zero-dependency <5ms MP4/MOV keyframe parser
 │       ├── stream_server.rs       # Zero-RAM local HTTP 206 range server (Persian-path safe)
 │       ├── workspace.rs           # Session temp isolation, zstd extraction & exit cleanup
 │       └── models.rs              # IPC data models (compact u8 waveform peaks)
 └── ui/
-    ├── index.html                 # Studio layout, Save/Normalize modal & export banner
+    ├── index.html                 # Studio layout, Razor/Select tools, Save modal & export banner
     ├── styles.css                 # Dark studio theme (zero GPU blur overhead)
     ├── timeline.js                # 60fps HTML5 Canvas waveform (Uint8Array), ruler & keyframes
-    └── app.js                     # Event-driven playback loop, Undo/Redo, shortcuts & MKV fallback
+    └── app.js                     # Event-driven loop, Premiere shortcuts, Razor tool & MOV/MKV fallback
 ```
 
 ---

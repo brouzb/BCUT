@@ -58,3 +58,10 @@ pub struct ExportResult {
     pub elapsed_ms: u64,
     pub segment_count: usize,
 }
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PreviewResult {
+    pub stream_url: String,
+    pub audio_only: bool,
+}

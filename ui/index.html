@@ -139,7 +139,12 @@
           <div class="seg-group">
             <button id="setInBtn" class="seg-btn green" title="Mark Clip Start (I)">[ Clip In (I)</button>
             <button id="setOutBtn" class="seg-btn green" title="Mark Clip End &amp; Add (O)">Clip Out (O) ]</button>
-            <button id="splitBtn" class="seg-btn amber" title="Split active clip at Playhead (S)">Split (S)</button>
+            <button id="splitBtn" class="seg-btn amber" title="Instant Cut at Playhead (Ctrl+K)">Split (Ctrl+K)</button>
+          </div>
+
+          <div class="seg-group" id="toolModeGroup">
+            <button id="selectToolBtn" class="seg-btn active" title="Select / Pointer Tool (V)">↖ Select (V)</button>
+            <button id="razorToolBtn" class="seg-btn amber" title="Razor Tool — Click active clip to cut (C)">✂ Razor (C)</button>
           </div>
 
           <div class="seg-group">
@@ -172,6 +177,7 @@
 
       <div class="canvas-wrap" id="timelineWrap">
         <canvas id="timelineCanvas"></canvas>
+        <div id="razorGuide" class="razor-guide hidden"></div>
         <div id="hoverTip" class="hover-tip mono hidden">00:00:00.000</div>
       </div>
     </section>
@@ -181,13 +187,13 @@
       <div class="transport-hint">Wheel = Zoom · Shift+Wheel = Pan</div>
 
       <div class="transport-center">
-        <button id="longBackBtn" class="btn jump-btn" title="Back 10s (←)"><b>-10s</b><small>←</small></button>
+        <button id="longBackBtn" class="btn jump-btn" title="Back 10s (Shift+[)"><b>-10s</b><small>⇧[</small></button>
         <button id="shortBackBtn" class="btn jump-btn" title="Back 1s ([)"><b>-1s</b><small>[</small></button>
-        <button id="frameBackBtn" class="btn jump-btn amber" title="Back 1 frame (,)"><b>-1f</b><small>,</small></button>
+        <button id="frameBackBtn" class="btn jump-btn amber" title="Back 1 frame (←) · 5 frames (Shift+←)"><b>-1f</b><small>←</small></button>
         <button id="playBtn" class="btn btn-play" title="Play / Pause (Space)">▶</button>
-        <button id="frameFwdBtn" class="btn jump-btn amber" title="Forward 1 frame (.)"><b>+1f</b><small>.</small></button>
+        <button id="frameFwdBtn" class="btn jump-btn amber" title="Forward 1 frame (→) · 5 frames (Shift+→)"><b>+1f</b><small>→</small></button>
         <button id="shortFwdBtn" class="btn jump-btn" title="Forward 1s (])"><b>+1s</b><small>]</small></button>
-        <button id="longFwdBtn" class="btn jump-btn" title="Forward 10s (→)"><b>+10s</b><small>→</small></button>
+        <button id="longFwdBtn" class="btn jump-btn" title="Forward 10s (Shift+])"><b>+10s</b><small>⇧]</small></button>
       </div>
 
       <div class="transport-right">
@@ -243,11 +249,14 @@
       <div class="shortcut-grid">
         <span>Play / Pause</span><kbd>Space</kbd>
         <span>Mark Clip In / Out</span><kbd>I / O</kbd>
-        <span>Split Clip at Playhead</span><kbd>S</kbd>
+        <span>Instant Cut at Playhead</span><kbd>Ctrl+K</kbd>
+        <span>Razor / Select Tool</span><kbd>C / V</kbd>
+        <span>Frame Step (-1f / +1f)</span><kbd>← / →</kbd>
+        <span>5-Frame Step (-5f / +5f)</span><kbd>Shift+← / →</kbd>
+        <span>Jump (-1s / +1s)</span><kbd>[ / ]</kbd>
+        <span>Jump (-10s / +10s)</span><kbd>Shift+[ / ]</kbd>
         <span>Rotate 90° (Lossless)</span><kbd>R</kbd>
-        <span>Frame Step</span><kbd>, / .</kbd>
         <span>Prev / Next Keyframe</span><kbd>K / L</kbd>
-        <span>Short / Long Jump</span><kbd>[ ] / ← →</kbd>
         <span>Playback Speed</span><kbd>↑ / ↓</kbd>
         <span>Zoom / Pan Timeline</span><kbd>Wheel / Shift</kbd>
         <span>Undo / Redo</span><kbd>Ctrl+Z / Y</kbd>
